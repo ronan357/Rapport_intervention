@@ -228,7 +228,9 @@ const app=$('#app');
 
 function show(node){if(cleanup){cleanup();cleanup=null;}app.textContent='';app.append(node);window.scrollTo(0,0);}
 function bar(title,back,...right){return h('header',{class:'bar'},back?h('button',{type:'button',class:'btn',onclick:()=>history.back(),'aria-label':'Retour',text:'← Retour'}):null,h('h1',{text:title}),...right);}
-const newSlot=d=>({date:d||'',start:'',end:'',persons:1});
+const newSlot=d=>({date:d||'',start:'',end:'',persons:1,who:''});
+const slotWho=(r,s)=>((s.who||'').trim()||fullName(r.worker.prenom,r.worker.nom));
+const hasOtherWho=r=>{const base=norm(fullName(r.worker.prenom,r.worker.nom));return r.slots.some(s=>{const w=(s.who||'').trim();return w&&norm(w)!==base;});};
 const newInter=()=>({desc:'',photos:[],materials:[]});
 function normalize(r){r.client=Object.assign({nom:'',prenom:'',adresse:'',tel:'',email:''},r.client||{});if(!Array.isArray(r.slots)||!r.slots.length)r.slots=[newSlot(todayISO())];if(!Array.isArray(r.interventions)||!r.interventions.length)r.interventions=[newInter()];r.interventions.forEach(i=>{i.photos=i.photos||[];i.materials=i.materials||[];i.desc=i.desc||'';});r.observations=r.observations||[];r.worker=Object.assign({prenom:'',nom:''},r.worker||{});if(r.signature===undefined)r.signature=null;return r;}
 function newReport(){return{id:uid(),number:'',createdAt:Date.now(),updatedAt:Date.now(),client:{nom:'',prenom:'',adresse:'',tel:'',email:''},slots:[newSlot(todayISO())],interventions:[newInter()],observations:[],worker:{prenom:settings.prenom||'',nom:settings.nom||''},signature:null};}
@@ -386,9 +388,12 @@ el.addEventListener('change',()=>{const v=roundTime(el.value);if(v!==el.value)el
 pe.addEventListener('input',()=>{s.persons=Math.max(1,parseInt(pe.value,10)||1);upd();changed();});
 pe.addEventListener('change',()=>{s.persons=Math.max(1,parseInt(pe.value,10)||1);pe.value=s.persons;upd();});
 const calc=h('div',{class:'calc'});calcEls[i]=calc;
+const baseWho=()=>fullName(rep.worker.prenom,rep.worker.nom);
+const who=h('input',{type:'text',autocomplete:'off',placeholder:'Intervenant',value:(s.who||'').trim()||baseWho()});
+who.addEventListener('input',()=>{const v=who.value.trim();s.who=(!v||norm(v)===norm(baseWho()))?'':v;changed();});
 slotsBox.append(h('div',{class:'card'},
 h('div',{class:'row'},h('strong',{text:'Plage '+(i+1)}),rep.slots.length>1?h('button',{type:'button',class:'btn small danger',text:'Supprimer',onclick:()=>{rep.slots.splice(i,1);changed();renderReport();}}):null),
-field('Date',date),h('div',{class:'grid3'},field('Début',st),field('Fin',en),field('Pers.',pe)),calc));
+field('Date',date),h('div',{class:'grid3'},field('Début',st),field('Fin',en),field('Pers.',pe)),field('Intervenant',who),calc));
 });
 const slotsSec=sec('slots','Plages horaires',slotsBox,h('button',{type:'button',class:'btn block','aria-label':'Ajouter une plage',text:'+ Ajouter une plage',onclick:()=>{rep.slots.push(newSlot(rep.slots[rep.slots.length-1].date||todayISO()));changed();renderReport();}}),totalEl);
 
@@ -464,9 +469,9 @@ const cl=[fullName(c.nom,c.prenom),c.adresse,c.tel,c.email].filter(Boolean);
 const body=h('main',{class:'pv'},
 h('div',{class:'card'},h('h2',{text:'Rapport d’intervention'}),h('p',null,h('b',{text:'N° '+r.number})),h('span',{class:'badge'+(r.pdfAt?' p':r.signature?' ok':''),text:r.pdfAt?'PDF généré':r.signature?'Signé':'Brouillon'})),
 sub('Client',cl.length?cl.map(x=>h('p',{text:x})):h('p',{text:'Non renseigné'})),
-sub('Plages horaires',h('table',null,h('tr',{class:'thr'},['Date','Début','Fin','Pers.','Durée','Durée × pers.'].map(x=>h('th',{text:x}))),
-r.slots.map(s=>{const d=dur(s);return h('tr',null,[fmtDate(s.date),s.start||'',s.end||'',String(persons(s)),fmtDur(d),fmtDur(d*persons(s))].map((x,k)=>h('td',{text:x,'data-l':['Date','Début','Fin','Pers.','Durée','Durée × pers.'][k]})));}),
-h('tr',null,h('th',{text:'Totaux'}),h('th'),h('th'),h('th'),h('th',{text:fmtDur(t.d),'data-l':'Durée'}),h('th',{text:fmtDur(t.l),'data-l':'Durée × pers.'})))),
+sub('Plages horaires',h('table',null,h('tr',{class:'thr'},(hasOtherWho(r)?['Date','Début','Fin','Pers.','Durée','Durée × pers.','Intervenant']:['Date','Début','Fin','Pers.','Durée','Durée × pers.']).map(x=>h('th',{text:x}))),
+r.slots.map(s=>{const d=dur(s);const lab=['Date','Début','Fin','Pers.','Durée','Durée × pers.','Intervenant'];const cells=[fmtDate(s.date),s.start||'',s.end||'',String(persons(s)),fmtDur(d),fmtDur(d*persons(s))];if(hasOtherWho(r))cells.push(slotWho(r,s));return h('tr',null,cells.map((x,k)=>h('td',{text:x,'data-l':lab[k]})));}),
+h('tr',null,h('th',{text:'Totaux'}),h('th'),h('th'),h('th'),h('th',{text:fmtDur(t.d),'data-l':'Durée'}),h('th',{text:fmtDur(t.l),'data-l':'Durée × pers.'}),hasOtherWho(r)?h('th'):null))),
 r.interventions.map((iv,i)=>sub('Intervention '+(i+1),iv.desc?h('p',{text:iv.desc}):null,iv.photos.map(p=>h('img',{class:'ph',src:p.data,alt:'Photo'})),
 iv.materials.filter(hasMat).length?[h('p',null,h('b',{text:'Matériel fourni :'})),h('ul',null,iv.materials.filter(hasMat).map(m=>h('li',{text:matLine(m)})))]:null)),
 r.observations.filter(o=>o.trim()).length?sub('Observations',h('ul',null,r.observations.filter(o=>o.trim()).map(o=>h('li',{text:o})))):null,
@@ -610,7 +615,8 @@ boxes.forEach((b,i)=>{const x=M+i*(bw+6);fc(LIGHT);dc(GRID);doc.setLineWidth(0.2
 y+=bhh+6;}
 h2('Plages horaires');
 const t=totals(r);
-table([38,24,24,28,34,40],['Date','Début','Fin','Personnes','Durée','Durée × pers.'],r.slots.map(s=>{const d=dur(s);return[fmtDate(s.date),s.start||'',s.end||'',String(persons(s)),fmtDur(d),fmtDur(d*persons(s))];}),['Totaux','','','',fmtDur(t.d),fmtDur(t.l)]);
+const xw=hasOtherWho(r);
+table(xw?[24,16,16,20,22,26,48]:[38,24,24,28,34,40],xw?['Date','Début','Fin','Pers.','Durée','Durée × pers.','Intervenant']:['Date','Début','Fin','Personnes','Durée','Durée × pers.'],r.slots.map(s=>{const d=dur(s);const row=[fmtDate(s.date),s.start||'',s.end||'',String(persons(s)),fmtDur(d),fmtDur(d*persons(s))];if(xw)row.push(slotWho(r,s));return row;}),xw?['Totaux','','','',fmtDur(t.d),fmtDur(t.l),'']:['Totaux','','','',fmtDur(t.d),fmtDur(t.l)]);
 r.interventions.forEach((iv,i)=>{
 h2('Intervention '+(i+1));
 if(iv.desc&&iv.desc.trim()){for(const p of iv.desc.split(/\r?\n/)){if(p.trim())para(p,M,FW);else y+=2;}y+=2;}
@@ -625,8 +631,7 @@ table([18,20,104,48],['Qté','Unité','Désignation','Réf.'],ms.map(m=>[fmtQty(
 const obs=r.observations.filter(o=>o&&o.trim());
 if(obs.length){h2('Observations');for(const o of obs){for(const p of o.trim().split(/\r?\n/)){if(p.trim())para(p,M,FW);}y+=2.5;}}
 const sh=44;ensure(sh+4);y+=2;
-const sw=wn?96:FW,sx=PW-M-sw;
-if(wn){fc(LIGHT);dc(GRID);doc.setLineWidth(0.2);doc.rect(M,y,FW-sw-6,sh,'FD');font(true,9);tc(GREEN);doc.text('INTERVENANT',M+4,y+5.5);font(false,11);tc(INK);doc.splitTextToSize(wn,FW-sw-14).forEach((l,q)=>doc.text(l,M+4,y+12+q*5));}
+const sw=96,sx=PW-M-sw;
 fc(WHITE);dc(GREEN);doc.setLineWidth(0.4);doc.rect(sx,y,sw,sh,'FD');font(true,9);tc(GREEN);doc.text('SIGNATURE CLIENT',sx+4,y+5.5);
 dc(GRID);doc.setLineWidth(0.2);doc.rect(sx+4,y+8,sw-8,25);
 if(r.signature&&sj){let w=sw-12,hh=w*sj.h/sj.w;if(hh>23){hh=23;w=hh*sj.w/sj.h;}doc.addImage(sj.data,'JPEG',sx+(sw-w)/2,y+9,w,hh,undefined,'NONE');}
