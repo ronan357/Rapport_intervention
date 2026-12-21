@@ -9,6 +9,7 @@ Cibles : Firefox Android et Chrome Android (Google Pixel 8).
 ## Fonctionnalités
 
 - **Accueil** : liste des rapports (du plus récent au plus ancien), recherche, badges Brouillon / Signé / PDF généré, boutons « Voir » et « Modifier ».
+- **Sélecteur de vue** : le titre de l'accueil est un menu déroulant (⌄) pour passer de « Rapports d'intervention » (par défaut) à « Demandes de devis ». Les deux listes sont séparées ; la recherche et le bouton `+` suivent la vue active.
 - **Rapport** (sauvegarde automatique) :
   - client (nom, prénom, adresse, téléphone, e-mail) avec autocomplétion depuis la base clients ;
   - plages horaires (date, début, fin, personnes, intervenant par plage), durées et main-d'œuvre calculées ;
@@ -20,6 +21,16 @@ Cibles : Firefox Android et Chrome Android (Google Pixel 8).
 - **PDF A4** : généré avec jsPDF (ou un générateur interne de repli), pagination « Page X/Y », photos, matériel, signature.
 - **Partage** : bouton « Partager » (Web Share, si disponible), « Télécharger le PDF », copie du texte du mail et des destinataires.
 - **Paramètres** : image d'en-tête, intervenant, initiales, e-mails, coordonnées entreprise, pied de page, thème clair/sombre/auto, sauvegarde et restauration JSON (photos et signatures comprises).
+
+## Demandes de devis
+
+Module interne (mêmes écrans qu'un rapport, sans signature) :
+
+- **Formulaire** : client (autocomplétion partagée avec les rapports), temps estimé, travaux à réaliser (description, 0 à 2 photos, matériel fourni), observations. Badges : Brouillon / PDF généré.
+- **Temps estimé** : lignes durée (virgule ou point) × unité `h` ou `j` × personnes (entier ≥ 1). `1 j = 7 h`. Total en heures avec équivalent en jours (ex. `10,5 h (1,5 j)`, `10 h (≈ 1,43 j)`). Ligne incomplète = 0.
+- **Numéro** : `AAAAMMJJ-NN-II-Devis`, compteur indépendant des rapports (max du jour + 1), figé à la création avec la date et l'intervenant (Paramètres).
+- **Aperçu et PDF A4** (jsPDF ou générateur de repli) : encadrés CLIENT / DEMANDE (date de création, intervenant), sans bloc signature. Fichier `<NUMERO>.pdf`.
+- **Partage** : mêmes actions que les rapports ; e-mail interne (objet « Demande de devis n° … »), destinataires = e-mails entreprise et intervenant des Paramètres, **jamais** l'e-mail du client.
 
 ## Règles de calcul
 
@@ -35,7 +46,7 @@ Cibles : Firefox Android et Chrome Android (Google Pixel 8).
 
 ## Stockage
 
-- IndexedDB : `reports`, `clients`, `settings`.
+- IndexedDB (version 2) : `reports`, `quotes`, `clients`, `settings` (la migration depuis la version 1 ajoute `quotes` sans toucher aux autres stores).
 - Photos et signatures en dataURL.
 - `navigator.storage.persist()` est demandé au démarrage si disponible.
 - Aucun appel réseau à l'exécution.
@@ -71,7 +82,7 @@ Test local rapide : `python3 -m http.server 8000` dans ce dossier, puis `http://
 
 ## Sauvegarde
 
-Paramètres → « Sauvegarder tout (JSON) » exporte rapports, clients, paramètres, photos et signatures. « Restaurer (JSON) » les réimporte, par exemple dans un navigateur vierge.
+Paramètres → « Sauvegarder tout (JSON) » exporte rapports, demandes de devis, clients, paramètres, photos et signatures. « Restaurer (JSON) » les réimporte, par exemple dans un navigateur vierge ; les anciennes sauvegardes sans demandes de devis restent compatibles.
 
 ## Limites connues
 
