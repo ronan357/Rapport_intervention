@@ -1,10 +1,10 @@
-const V = 'rapports-v6';
+const V = 'rapports-v7';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './lib/jspdf.umd.min.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(V)
-      .then((c) => Promise.all(ASSETS.map((u) => c.add(u).catch(() => {}))))
+      .then((c) => c.addAll(ASSETS))
       .then(() => self.skipWaiting())
   );
 });
