@@ -1,4 +1,4 @@
-const V = 'rapports-v5';
+const V = 'rapports-v6';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './lib/jspdf.umd.min.js'];
 
 self.addEventListener('install', (e) => {
